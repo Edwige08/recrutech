@@ -1,11 +1,6 @@
-import os
-from dotenv import load_dotenv
-from urllib.parse import urlparse, parse_qsl
-
-load_dotenv()
-
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import parse_qsl, urlparse
 
 from decouple import config
 
@@ -120,19 +115,33 @@ REST_FRAMEWORK = {
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
-tmpPostgres = urlparse(os.getenv("DATABASE_URL"))
+DATABASE_URL = config('DATABASE_URL', default='')
 
-DATABASES = {
-'default': {
-    'ENGINE': 'django.db.backends.postgresql',
-    'NAME': tmpPostgres.path.replace('/', ''),
-    'USER': tmpPostgres.username,
-    'PASSWORD': tmpPostgres.password,
-    'HOST': tmpPostgres.hostname,
-    'PORT': 5432,
-    'OPTIONS': dict(parse_qsl(tmpPostgres.query)),
+if DATABASE_URL:
+    parsed_db_url = urlparse(DATABASE_URL)
+    db_options = dict(parse_qsl(parsed_db_url.query))
+    db_port = parsed_db_url.port or 5432
+    db_name = parsed_db_url.path.lstrip('/')
+
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.postgresql',
+            'NAME': db_name,
+            'USER': parsed_db_url.username,
+            'PASSWORD': parsed_db_url.password,
+            'HOST': parsed_db_url.hostname,
+            'PORT': db_port,
+            'CONN_MAX_AGE': 600,
+            'OPTIONS': db_options,
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': BASE_DIR / 'db.sqlite3',
+        }
+    }
 
 
 # Password validation
